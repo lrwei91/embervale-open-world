@@ -373,8 +373,21 @@ export function createUI() {
       y: my + (wy / state.world.height) * mapH,
     });
 
-    // Roads
-    ctx.strokeStyle = 'rgba(235, 208, 152, 0.85)';
+    // Roads (outer earth edge + inner path)
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(110, 86, 54, 0.72)';
+    ctx.lineWidth = 4.6;
+    for (const path of state.world.roadPaths) {
+      ctx.beginPath();
+      path.forEach((p, idx) => {
+        const pt = toMap(p.x, p.y);
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(232, 206, 154, 0.92)';
     ctx.lineWidth = 2.6;
     for (const path of state.world.roadPaths) {
       ctx.beginPath();
@@ -385,6 +398,77 @@ export function createUI() {
       });
       ctx.stroke();
     }
+
+    // Crop plots, bridges, piers, and building roofs so map reflects real geography
+    for (const plot of state.world.cropPlots) {
+      const pt = toMap(plot.x, plot.y);
+      const pw = (plot.w / state.world.width) * mapW;
+      const ph = (plot.h / state.world.height) * mapH;
+      ctx.fillStyle = 'rgba(176, 138, 60, 0.85)';
+      ctx.fillRect(pt.x, pt.y, pw, ph);
+    }
+    for (const br of state.world.bridges) {
+      const pt = toMap(br.x, br.y);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(br.angle);
+      ctx.fillStyle = '#9e6f40';
+      ctx.fillRect(-10, -4, 20, 8);
+      ctx.restore();
+    }
+    for (const pier of state.world.piers) {
+      const pt = toMap(pier.x, pier.y);
+      const pw = Math.max(3, (pier.w / state.world.width) * mapW);
+      const ph = Math.max(3, (pier.h / state.world.height) * mapH);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pier.angle);
+      ctx.fillStyle = '#9a6e43';
+      ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+      ctx.restore();
+    }
+    const trees = state.world.trees;
+    for (let i = 0; i < trees.length; i += 3) {
+      const t = trees[i];
+      const pt = toMap(t.x, t.y);
+      ctx.fillStyle = t.snowy ? 'rgba(232, 244, 252, 0.65)' : t.kind === 'pine' ? 'rgba(34, 78, 46, 0.55)' : 'rgba(54, 114, 58, 0.45)';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const b of state.world.buildings) {
+      const pt = toMap(b.x, b.y);
+      const bw = Math.max(4, (b.w / state.world.width) * mapW);
+      const bh = Math.max(4, (b.h / state.world.height) * mapH);
+      ctx.fillStyle = b.roof;
+      ctx.fillRect(pt.x - bw / 2, pt.y - bh / 2, bw, bh);
+      ctx.strokeStyle = 'rgba(20, 16, 12, 0.6)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(pt.x - bw / 2, pt.y - bh / 2, bw, bh);
+    }
+
+    // Compass rose in top-left corner of map
+    ctx.save();
+    ctx.translate(mx + 34, my + 34);
+    ctx.fillStyle = 'rgba(20, 24, 30, 0.65)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 223, 170, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#f5dfaa';
+    ctx.font = '700 10px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', 0, -8);
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(3.5, 4);
+    ctx.lineTo(0, 1.5);
+    ctx.lineTo(-3.5, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     // Dashed quest route line
     const qt = getQuestTarget(state);
@@ -474,40 +558,40 @@ export function createUI() {
 
   /** Draw Title Screen directly over the live animated world. */
   function drawTitleScreen(ctx, state, vw, vh) {
-    ctx.fillStyle = 'rgba(10, 16, 24, 0.42)';
+    ctx.fillStyle = 'rgba(10, 16, 24, 0.24)';
     ctx.fillRect(0, 0, vw, vh);
 
-    const cardW = 540;
-    const cardH = 330;
+    const cardW = 520;
+    const cardH = 304;
     const cx = vw / 2 - cardW / 2;
-    const cy = vh / 2 - cardH / 2;
-    drawPanel(ctx, cx, cy, cardW, cardH, 18, 'rgba(13, 20, 29, 0.84)');
+    const cy = Math.round(vh * 0.56 - cardH / 2);
+    drawPanel(ctx, cx, cy, cardW, cardH, 18, 'rgba(13, 20, 29, 0.86)');
 
     ctx.textAlign = 'center';
-    ctx.font = '700 54px Georgia, serif';
+    ctx.font = '700 50px Georgia, serif';
     ctx.fillStyle = '#f8dfb0';
-    ctx.fillText('EMBERVALE', vw / 2, cy + 78);
+    ctx.fillText('EMBERVALE', vw / 2, cy + 70);
 
-    ctx.font = '500 15px system-ui, sans-serif';
+    ctx.font = '500 14px system-ui, sans-serif';
     ctx.fillStyle = '#bfd2e0';
-    ctx.fillText('An Open World of Meadows, Pines, Sailboats & Mountain Peaks', vw / 2, cy + 108);
+    ctx.fillText('An Open World of Meadows, Pines, Sailboats & Mountain Peaks', vw / 2, cy + 98);
 
     // Controls summary box
-    drawPanel(ctx, cx + 36, cy + 128, cardW - 72, 108, 10, 'rgba(255, 255, 255, 0.05)');
+    drawPanel(ctx, cx + 32, cy + 116, cardW - 64, 102, 10, 'rgba(255, 255, 255, 0.05)');
     ctx.font = '600 13px system-ui, sans-serif';
     ctx.fillStyle = '#f2e8cf';
-    ctx.fillText('WASD / Arrows / Click: Move    ·    Shift: Sprint    ·    Space: Sword', vw / 2, cy + 156);
-    ctx.fillText('E: Talk / Ride Horse / Sail Boat / Activate Shrine & Beacon', vw / 2, cy + 182);
-    ctx.fillText('M: World Map    ·    P / Esc: Pause    ·    N: Mute    ·    H: Help', vw / 2, cy + 208);
+    ctx.fillText('WASD / Arrows / Click: Move    ·    Shift: Sprint    ·    Space: Sword', vw / 2, cy + 143);
+    ctx.fillText('E: Talk / Ride Horse / Sail Boat / Activate Shrine & Beacon', vw / 2, cy + 168);
+    ctx.fillText('M: World Map    ·    P / Esc: Pause    ·    N: Mute    ·    H: Help', vw / 2, cy + 193);
 
     // Play Button
-    const btnW = 280;
-    const btnH = 44;
+    const btnW = 272;
+    const btnH = 42;
     const bx = vw / 2 - btnW / 2;
-    const by = cy + 256;
+    const by = cy + 238;
     ctx.fillStyle = '#e09a43';
     ctx.beginPath();
-    ctx.roundRect(bx, by, btnW, btnH, 22);
+    ctx.roundRect(bx, by, btnW, btnH, 21);
     ctx.fill();
     ctx.strokeStyle = '#fff0c4';
     ctx.lineWidth = 1.8;
@@ -515,7 +599,7 @@ export function createUI() {
 
     ctx.font = '700 15px system-ui, sans-serif';
     ctx.fillStyle = '#1b140c';
-    ctx.fillText('Click or press Enter to play', vw / 2, by + 27);
+    ctx.fillText('Click or press Enter to play', vw / 2, by + 26);
     registerButton('start_game', bx, by, btnW, btnH);
   }
 

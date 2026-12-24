@@ -315,6 +315,13 @@ export function createWorld(seed) {
     return isWaterRaw(x, y) !== null;
   }
 
+  /** Domain-warped coordinates so biomes form natural valleys, spurs, and groves. */
+  function warpCoords(x, y) {
+    const wx = x + (fbm2D(x * 0.0017, y * 0.0017, seed + 31, 3) - 0.5) * 340;
+    const wy = y + (fbm2D(x * 0.0017, y * 0.0017, seed + 73, 3) - 0.5) * 290;
+    return { wx, wy };
+  }
+
   /** Classify the biome at world coordinates (x, y). */
   function getBiomeAt(x, y) {
     const w = isWaterRaw(x, y);
@@ -323,26 +330,30 @@ export function createWorld(seed) {
     const lake = lakeInfo(x, y);
     const oc = oceanInfo(x, y);
     const riv = riverInfo(x, y);
-    const biomeWobble = (fbm2D(x * 0.0036, y * 0.0036, seed + 51, 3) - 0.5) * 185;
 
     if (oc.nearCoast || (!lake.onIsle && lake.lakeVal < 1.09) || riv.dist < riv.halfWidth + 24) {
       return 'sand';
     }
-    if (dist(x, y, 3560, 480) < 460 + biomeWobble * 0.85) {
+
+    const { wx, wy } = warpCoords(x, y);
+    const detail = (fbm2D(x * 0.0045, y * 0.0045, seed + 51, 2) - 0.5) * 110;
+
+    if (dist(wx, wy, 3560, 480) < 430 + detail * 0.7) {
       return 'snow';
     }
-    const highlandDist = Math.hypot((x - 3280) / 720, (y - 780) / 680);
-    if (highlandDist < 1.0 + biomeWobble / 680) {
+    const highlandDist = Math.hypot((wx - 3290) / 760, (wy - 760) / 680);
+    if (highlandDist < 1.0 + detail / 700) {
       return 'highlands';
     }
-    if (dist(x, y, 560, 1320) < 255 + biomeWobble * 0.35) {
+    if (Math.hypot((wx - 555) / 260, (wy - 1335) / 215) < 1.0 + detail / 450) {
       return 'farmland';
     }
-    if (dist(x, y, 680, 2240) < 365 + biomeWobble * 0.55) {
+    if (Math.hypot((wx - 680) / 380, (wy - 2240) / 310) < 1.0 + detail / 520) {
       return 'flower_field';
     }
-    const pineDist = Math.hypot((x - 820) / 680, (y - 580) / 480);
-    if (pineDist < 1.0 + biomeWobble / 520) {
+    const pineDist = Math.hypot((wx - 840) / 680, (wy - 560) / 450);
+    const eastGrove = Math.hypot((wx - 1560) / 240, (wy - 780) / 230);
+    if (pineDist < 1.0 + detail / 520 || eastGrove < 0.85) {
       return 'pine_forest';
     }
     return 'meadow';
@@ -367,6 +378,8 @@ export function createWorld(seed) {
     // Hearthbrook Village
     { id: 'inn', kind: 'inn', name: 'The Copper Kettle Inn', x: 1090, y: 1410, w: 126, h: 82, roof: '#9b4232', wall: '#efe2c8' },
     { id: 'windmill', kind: 'windmill', name: 'Hearthbrook Windmill', x: 840, y: 1390, w: 72, h: 72, roof: '#7c4c34', wall: '#dfd2b8' },
+    { id: 'house_north', kind: 'house', name: 'Miller Cottage', x: 1055, y: 1270, w: 84, h: 62, roof: '#5c788c', wall: '#efe2c8' },
+    { id: 'house_northeast', kind: 'house', name: 'Herbalist Hut', x: 1255, y: 1345, w: 80, h: 60, roof: '#6b824d', wall: '#e8d8b7' },
     { id: 'house_elder', kind: 'house', name: "Elder Rowan's Cottage", x: 892, y: 1482, w: 86, h: 66, roof: '#5a734b', wall: '#ebdcb9' },
     { id: 'house_west', kind: 'house', name: 'Weaver House', x: 785, y: 1590, w: 82, h: 64, roof: '#8f523a', wall: '#e8d7b6' },
     { id: 'house_south', kind: 'house', name: 'Bakery Cottage', x: 1125, y: 1665, w: 84, h: 64, roof: '#657a8a', wall: '#ece0c4' },

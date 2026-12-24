@@ -84,23 +84,59 @@ export function createRenderer(world) {
       const base = BIOME_COLORS[biome] || BIOME_COLORS.meadow;
       const n = fbm2D(wx * 0.008, wy * 0.008, world.seed + 5, 2);
       const elev = world.getElevation(wx, wy);
-      const shade = (n - 0.5) * 26 + (elev - 0.4) * 18;
+      // Directional topographic hillshading from northwest sun
+      const elevDx = world.getElevation(wx + 18, wy) - world.getElevation(wx - 18, wy);
+      const elevDy = world.getElevation(wx, wy + 18) - world.getElevation(wx, wy - 18);
+      const hill = (-elevDx - elevDy) * 65;
+
+      let r = base[0];
+      let g = base[1];
+      let b = base[2];
+      let shade = (n - 0.5) * 24 + (elev - 0.38) * 16 + hill;
+
+      if (biome === 'ocean' || biome === 'lake' || biome === 'river') {
+        // Subtle water depth shading away from shore
+        const nearShore = !world.isWaterRaw(wx + 24, wy) || !world.isWaterRaw(wx - 24, wy)
+          || !world.isWaterRaw(wx, wy + 24) || !world.isWaterRaw(wx, wy - 24);
+        if (nearShore) {
+          r += 18;
+          g += 24;
+          b += 16;
+        }
+        shade = (n - 0.5) * 14;
+      } else if (biome === 'pine_forest') {
+        // Forest canopy mottling
+        const canopy = fbm2D(wx * 0.028, wy * 0.028, world.seed + 91, 2);
+        shade += (canopy - 0.5) * 22;
+      }
 
       const idx = (py * bw + px) * 4;
-      data[idx] = clamp(Math.round(base[0] + shade), 0, 255);
-      data[idx + 1] = clamp(Math.round(base[1] + shade), 0, 255);
-      data[idx + 2] = clamp(Math.round(base[2] + shade * 0.8), 0, 255);
+      data[idx] = clamp(Math.round(r + shade), 0, 255);
+      data[idx + 1] = clamp(Math.round(g + shade), 0, 255);
+      data[idx + 2] = clamp(Math.round(b + shade * 0.85), 0, 255);
       data[idx + 3] = 255;
     }
   }
   tctx.putImageData(img, 0, 0);
 
-  // Subtle contour shading on snow & highlands
-  tctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  tctx.lineWidth = 2;
-  tctx.beginPath();
-  tctx.arc(3560 * TERRAIN_SCALE, 480 * TERRAIN_SCALE, 260 * TERRAIN_SCALE, 0, Math.PI * 2);
-  tctx.stroke();
+  // Bake subtle topographic contour lines on highlands & snowy summit
+  tctx.save();
+  tctx.strokeStyle = 'rgba(65, 62, 56, 0.14)';
+  tctx.lineWidth = 1.4;
+  for (const ring of [430, 320, 210, 115]) {
+    tctx.beginPath();
+    for (let a = 0; a <= 48; a++) {
+      const ang = (a / 48) * Math.PI * 2;
+      const rad = ring + (fbm2D(Math.cos(ang) * 2.2 + 4, Math.sin(ang) * 2.2 + 4, world.seed + ring, 2) - 0.5) * 58;
+      const rx = (3560 + Math.cos(ang) * rad) * TERRAIN_SCALE;
+      const ry = (480 + Math.sin(ang) * rad * 0.86) * TERRAIN_SCALE;
+      if (a === 0) tctx.moveTo(rx, ry);
+      else tctx.lineTo(rx, ry);
+    }
+    tctx.closePath();
+    tctx.stroke();
+  }
+  tctx.restore();
 
   /** Draw world-space road network and village plaza cobblestones. */
   function drawRoads(ctx) {

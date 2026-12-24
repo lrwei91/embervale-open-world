@@ -133,7 +133,7 @@ function applyShotPreset(shot) {
     state.mode = 'title';
     state.timeOfDay = 0.36;
     state.time = 4.2;
-    state.camera.x = 1005;
+    state.camera.x = 1145;
     state.camera.y = 1495;
   } else if (shot === 'village') {
     state.mode = 'play';
@@ -296,8 +296,8 @@ function step(dt) {
     if (input.consumePress('Enter') || input.consumePress('Space')) {
       state.mode = 'play';
     }
-    // Gentle camera drift over village on title screen
-    state.camera.x = 1010 + Math.sin(state.time * 0.15) * 45;
+    // Gentle camera drift over village, windmill, and river on title screen
+    state.camera.x = 1145 + Math.sin(state.time * 0.15) * 45;
     state.camera.y = 1495 + Math.cos(state.time * 0.12) * 25;
     input.endFrame();
     return;
